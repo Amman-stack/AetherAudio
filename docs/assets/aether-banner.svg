@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#07090C"/>
+      <stop offset="50%" stop-color="#0E131A"/>
+      <stop offset="100%" stop-color="#07090C"/>
+    </linearGradient>
+    <radialGradient id="amberGlow" cx="22%" cy="50%" r="36%">
+      <stop offset="0%" stop-color="#E5A95D" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#E5A95D" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#E5A95D" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="iceGlow" cx="82%" cy="45%" r="32%">
+      <stop offset="0%" stop-color="#82B8E6" stop-opacity="0.22"/>
+      <stop offset="60%" stop-color="#82B8E6" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#82B8E6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFD399"/>
+      <stop offset="50%" stop-color="#E5A95D"/>
+      <stop offset="100%" stop-color="#9E6D30"/>
+    </linearGradient>
+    <linearGradient id="waveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E5A95D"/>
+      <stop offset="60%" stop-color="#82B8E6"/>
+      <stop offset="100%" stop-color="#2C323B"/>
+    </linearGradient>
+    <linearGradient id="glassGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E242E" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#14181E" stop-opacity="0.85"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Base Void Canvas -->
+  <rect width="1200" height="320" rx="24" fill="url(#bgGrad)"/>
+  <rect width="1200" height="320" rx="24" fill="url(#amberGlow)"/>
+  <rect width="1200" height="320" rx="24" fill="url(#iceGlow)"/>
+
+  <!-- Subtle outer liquid glass border -->
+  <rect x="1.5" y="1.5" width="1197" height="317" rx="23" fill="none" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1.5"/>
+
+  <!-- Glass inner showcase panel -->
+  <rect x="44" y="36" width="1112" height="248" rx="20" fill="url(#glassGrad)" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1"/>
+
+  <!-- Left Torus Emblem -->
+  <g transform="translate(175, 160)">
+    <circle cx="0" cy="0" r="72" fill="#0B0E14" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+    <circle cx="0" cy="0" r="52" fill="none" stroke="url(#ringGrad)" stroke-width="16"/>
+    <path d="M -36 -28 A 46 46 0 0 1 28 -36" fill="none" stroke="#FFF2DD" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="0" cy="0" r="24" fill="#07090C" stroke="#E5A95D" stroke-opacity="0.35" stroke-width="1"/>
+  </g>
+
+  <!-- Title & Tagline -->
+  <text x="290" y="128" fill="#F0F4F8" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="52" font-weight="700" letter-spacing="-0.5">Aether Audio</text>
+  <text x="292" y="162" fill="#94A1B2" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="400" letter-spacing="0.4">100% Offline  •  Zero Trackers  •  Bit-Perfect Android Audiophile Player</text>
+
+  <!-- Glass Spec Pill -->
+  <rect x="292" y="186" width="430" height="34" rx="17" fill="#1E242E" fill-opacity="0.8" stroke="#E5A95D" stroke-opacity="0.35" stroke-width="1"/>
+  <text x="312" y="208" fill="#E5A95D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="600" letter-spacing="0.4">FLAC  •  24-bit / 96 kHz  •  32-bit Float  •  USB DAC Direct</text>
+
+  <!-- Right Waveform Graphic -->
+  <g transform="translate(800, 108)">
+    <rect x="0"   y="36" width="7" height="32" rx="3.5" fill="#E5A95D"/>
+    <rect x="15"  y="20" width="7" height="64" rx="3.5" fill="#E5A95D"/>
+    <rect x="30"  y="28" width="7" height="48" rx="3.5" fill="#E5A95D"/>
+    <rect x="45"  y="8"  width="7" height="88" rx="3.5" fill="#E5A95D"/>
+    <rect x="60"  y="24" width="7" height="56" rx="3.5" fill="#E5A95D"/>
+    <rect x="75"  y="12" width="7" height="80" rx="3.5" fill="#E5A95D"/>
+    <rect x="90"  y="30" width="7" height="44" rx="3.5" fill="#E5A95D"/>
+    <rect x="105" y="16" width="7" height="72" rx="3.5" fill="#C9B08A"/>
+    <rect x="120" y="6"  width="7" height="92" rx="3.5" fill="#A0B5C4"/>
+    <rect x="135" y="22" width="7" height="60" rx="3.5" fill="#82B8E6"/>
+    <rect x="150" y="14" width="7" height="76" rx="3.5" fill="#82B8E6"/>
+    <rect x="165" y="28" width="7" height="48" rx="3.5" fill="#82B8E6"/>
+    <rect x="180" y="18" width="7" height="68" rx="3.5" fill="#82B8E6"/>
+    <rect x="195" y="34" width="7" height="36" rx="3.5" fill="#2C323B"/>
+    <rect x="210" y="24" width="7" height="56" rx="3.5" fill="#2C323B"/>
+    <rect x="225" y="16" width="7" height="72" rx="3.5" fill="#2C323B"/>
+    <rect x="240" y="30" width="7" height="44" rx="3.5" fill="#2C323B"/>
+    <rect x="255" y="20" width="7" height="64" rx="3.5" fill="#2C323B"/>
+    <rect x="270" y="36" width="7" height="32" rx="3.5" fill="#2C323B"/>
+    <rect x="285" y="40" width="7" height="24" rx="3.5" fill="#2C323B"/>
+  </g>
+</svg>

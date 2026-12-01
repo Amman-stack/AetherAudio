@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Golden amber audiophile torus ring -->
+    <path
+        android:fillColor="#E5A95D"
+        android:pathData="M54,28 C39.64,28 28,39.64 28,54 C28,68.36 39.64,80 54,80 C68.36,80 80,68.36 80,54 C80,39.64 68.36,28 54,28 Z M54,68 C46.27,68 40,61.73 40,54 C40,46.27 46.27,40 54,40 C61.73,40 68,46.27 68,54 C68,61.73 61.73,68 54,68 Z" />
+    <path
+        android:fillColor="#FFD399"
+        android:pathData="M54,34 C42.95,34 34,42.95 34,54 C34,56.5 34.45,58.89 35.28,61.1 C37.8,49.2 48.3,40.4 61,40.4 C62.9,40.4 64.7,40.7 66.4,41.3 C63.2,36.8 58.9,34 54,34 Z" />
+</vector>

@@ -1,0 +1,36 @@
+# Gradle & Build
+.gradle/
+.kotlin/
+build/
+app/build/
+captures/
+output/
+*.apk
+*.ap_
+*.aab
+
+# Local environment & machine-specific paths
+local.properties
+.env.local
+.env.*.local
+
+# Signing keys & secrets (NEVER commit production keystores)
+*.jks
+*.keystore
+keystore.properties
+
+# Android Studio / IntelliJ IDEA
+.idea/
+*.iml
+.cxx/
+.externalNativeBuild/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+
+# Logs
+*.log
