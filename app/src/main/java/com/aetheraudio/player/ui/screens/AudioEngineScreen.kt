@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -21,11 +22,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
@@ -35,8 +36,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,12 +58,10 @@ import com.aetheraudio.player.ui.theme.AmberGold
 import com.aetheraudio.player.ui.theme.GlassBorderColor
 import com.aetheraudio.player.ui.theme.GlassBorderSubtle
 import com.aetheraudio.player.ui.theme.GlassCardBackground
-import com.aetheraudio.player.ui.theme.GlassPillBackground
-import com.aetheraudio.player.ui.theme.IceBlue
 import com.aetheraudio.player.ui.theme.TextMuted
 import com.aetheraudio.player.ui.theme.TextPrimary
 import com.aetheraudio.player.ui.theme.TextSecondary
-import com.aetheraudio.player.ui.theme.VoidBlack
+import com.aetheraudio.player.ui.theme.getVisualModeBackground
 
 @Composable
 fun AudioEngineScreen(
@@ -70,7 +72,8 @@ fun AudioEngineScreen(
     onResetDefaults: () -> Unit,
     onToggleBitPerfect: (Boolean) -> Unit,
     onSelectResampling: (ResamplingRate) -> Unit,
-    onBandChange: (Int, Float) -> Unit,
+    onBandPreview: (Int, Float) -> Unit,
+    onBandsCommit: (List<Float>) -> Unit,
     onSelectPreset: (String) -> Unit,
     onToggleEqBypass: (Boolean) -> Unit,
     onToggleReplayGain: (Boolean) -> Unit,
@@ -80,37 +83,54 @@ fun AudioEngineScreen(
     onSelectFontFamily: (AppFontFamily) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptics = LocalHapticFeedback.current
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(VoidBlack)
+            .background(getVisualModeBackground(themeSettings.visualMode))
             .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(horizontal = 18.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        // Top Navigation Header
+        // iOS Frosted Top Navigation Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 10.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(Color(0x551E242E))
+                    .border(0.8.dp, GlassBorderSubtle, CircleShape)
+            ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back",
                     tint = TextPrimary,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
 
-            Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "AUDIO ENGINE & THEME",
                     color = TextPrimary,
-                    fontSize = 14.sp,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.2.sp
+                )
+                Text(
+                    text = "Precision, without compromise.",
+                    color = TextMuted,
+                    fontSize = 11.5.sp
                 )
             }
 
@@ -119,25 +139,23 @@ fun AudioEngineScreen(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(Color(0x661F242C), CircleShape)
-                    .border(1.dp, GlassBorderSubtle, CircleShape)
-                    .clickable(onClick = onResetDefaults)
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .border(0.8.dp, GlassBorderSubtle, CircleShape)
+                    .clickable {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onResetDefaults()
+                    }
+                    .padding(horizontal = 13.dp, vertical = 7.dp)
             ) {
                 Text(
-                    text = "Reset to Default",
+                    text = "Reset",
                     color = TextSecondary,
                     fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
 
-        Text(
-            text = "Precision, without compromise.",
-            color = TextMuted,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(start = 48.dp, bottom = 18.dp)
-        )
+        Spacer(modifier = Modifier.height(14.dp))
 
         // 1. HARDWARE PIPELINE CARD
         EngineCard(
@@ -156,23 +174,31 @@ fun AudioEngineScreen(
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold
                     )
+                    Text(
+                        text = "Direct USB DAC mixer bypass (API 34+)",
+                        color = TextMuted,
+                        fontSize = 11.5.sp
+                    )
                 }
 
                 Switch(
                     checked = themeSettings.bitPerfectOutput,
-                    onCheckedChange = onToggleBitPerfect,
+                    onCheckedChange = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleBitPerfect(it)
+                    },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = AmberGold,
-                        checkedTrackColor = Color(0xFF382916),
-                        uncheckedThumbColor = TextMuted,
-                        uncheckedTrackColor = Color(0xFF1E242C)
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = AmberGold,
+                        uncheckedThumbColor = TextSecondary,
+                        uncheckedTrackColor = Color(0xFF232933),
+                        uncheckedBorderColor = Color.Transparent
                     )
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // Active Status Pill
             val statusText = if (isBitPerfectActive) "ACTIVE • USB DAC BYPASS" else "READY • 32-BIT FLOAT PIPELINE"
             GlassPill(
                 text = statusText,
@@ -192,15 +218,23 @@ fun AudioEngineScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .background(Color(0x770D1117), CircleShape)
+                    .border(0.8.dp, GlassBorderSubtle, CircleShape)
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 ResamplingRate.values().forEach { rate ->
                     val isSelected = themeSettings.resamplingRate == rate
-                    ChipPill(
+                    SegmentedPill(
                         text = rate.title,
                         isSelected = isSelected,
-                        onClick = { onSelectResampling(rate) },
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectResampling(rate)
+                        },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -215,22 +249,23 @@ fun AudioEngineScreen(
             title = "10-Band EQ",
             trailingContent = {
                 Text(
-                    text = "±12 dB",
-                    color = TextMuted,
-                    fontSize = 12.sp
+                    text = if (eqSettings.isBypassed) "BYPASSED" else eqSettings.activePreset.uppercase(),
+                    color = if (eqSettings.isBypassed) TextMuted else AmberGold,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.6.sp
                 )
             }
         ) {
-            // Interactive Bezier curve
             EqCurveVisualizer(
                 bandLevels = eqSettings.bandLevels,
-                onBandLevelChange = onBandChange,
+                onBandPreview = onBandPreview,
+                onBandsCommit = onBandsCommit,
                 isBypassed = eqSettings.isBypassed
             )
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Presets Grid / Row (Audiophile Flat, Warm Acoustic, Studio Reference, Bass Precision)
             val presets = listOf("Audiophile Flat", "Warm Acoustic", "Studio Reference", "Bass Precision")
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
@@ -241,7 +276,10 @@ fun AudioEngineScreen(
                         ChipPill(
                             text = preset,
                             isSelected = eqSettings.activePreset == preset && !eqSettings.isBypassed,
-                            onClick = { onSelectPreset(preset) },
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectPreset(preset)
+                            },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -254,34 +292,48 @@ fun AudioEngineScreen(
                         ChipPill(
                             text = preset,
                             isSelected = eqSettings.activePreset == preset && !eqSettings.isBypassed,
-                            onClick = { onSelectPreset(preset) },
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectPreset(preset)
+                            },
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // Master Pure Direct Bypass Switch
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Pure Direct Bypass (DSP Off)",
-                    color = TextSecondary,
-                    fontSize = 13.sp
-                )
+                Column {
+                    Text(
+                        text = "Pure Direct Bypass",
+                        color = TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = "Disable all DSP for raw signal path",
+                        color = TextMuted,
+                        fontSize = 11.5.sp
+                    )
+                }
                 Switch(
                     checked = eqSettings.isBypassed,
-                    onCheckedChange = onToggleEqBypass,
+                    onCheckedChange = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleEqBypass(it)
+                    },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = AmberGold,
-                        checkedTrackColor = Color(0xFF382916),
-                        uncheckedThumbColor = TextMuted,
-                        uncheckedTrackColor = Color(0xFF1E242C)
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = AmberGold,
+                        uncheckedThumbColor = TextSecondary,
+                        uncheckedTrackColor = Color(0xFF232933),
+                        uncheckedBorderColor = Color.Transparent
                     )
                 )
             }
@@ -291,7 +343,7 @@ fun AudioEngineScreen(
 
         // 3. AUDIO FEATURES CARD
         EngineCard(
-            icon = Icons.Filled.VolumeUp,
+            icon = Icons.AutoMirrored.Filled.VolumeUp,
             title = "Audio Features"
         ) {
             Row(
@@ -315,12 +367,16 @@ fun AudioEngineScreen(
                 }
                 Switch(
                     checked = themeSettings.replayGain,
-                    onCheckedChange = onToggleReplayGain,
+                    onCheckedChange = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleReplayGain(it)
+                    },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = AmberGold,
-                        checkedTrackColor = Color(0xFF382916),
-                        uncheckedThumbColor = TextMuted,
-                        uncheckedTrackColor = Color(0xFF1E242C)
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = AmberGold,
+                        uncheckedThumbColor = TextSecondary,
+                        uncheckedTrackColor = Color(0xFF232933),
+                        uncheckedBorderColor = Color.Transparent
                     )
                 )
             }
@@ -340,12 +396,16 @@ fun AudioEngineScreen(
                 )
                 Switch(
                     checked = themeSettings.gaplessPlayback,
-                    onCheckedChange = onToggleGapless,
+                    onCheckedChange = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleGapless(it)
+                    },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = AmberGold,
-                        checkedTrackColor = Color(0xFF382916),
-                        uncheckedThumbColor = TextMuted,
-                        uncheckedTrackColor = Color(0xFF1E242C)
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = AmberGold,
+                        uncheckedThumbColor = TextSecondary,
+                        uncheckedTrackColor = Color(0xFF232933),
+                        uncheckedBorderColor = Color.Transparent
                     )
                 )
             }
@@ -375,7 +435,10 @@ fun AudioEngineScreen(
                         ChipPill(
                             text = mode.title,
                             isSelected = themeSettings.visualMode == mode,
-                            onClick = { onSelectVisualMode(mode) },
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectVisualMode(mode)
+                            },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -388,7 +451,10 @@ fun AudioEngineScreen(
                         ChipPill(
                             text = mode.title,
                             isSelected = themeSettings.visualMode == mode,
-                            onClick = { onSelectVisualMode(mode) },
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectVisualMode(mode)
+                            },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -397,17 +463,18 @@ fun AudioEngineScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Now Playing Layout & Font Family row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Layout Selector
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0x5514181E))
+                        .border(0.8.dp, GlassBorderSubtle, RoundedCornerShape(14.dp))
                         .clickable {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             val next = when (themeSettings.layoutStyle) {
                                 NowPlayingLayout.IMMERSIVE -> NowPlayingLayout.WAVEFORM_MINIMALIST
                                 NowPlayingLayout.WAVEFORM_MINIMALIST -> NowPlayingLayout.CLASSIC_VINYL
@@ -415,36 +482,39 @@ fun AudioEngineScreen(
                             }
                             onSelectLayout(next)
                         }
-                        .padding(vertical = 4.dp)
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     Text(
-                        text = "Now Playing Layout",
+                        text = "Player Layout",
                         color = TextMuted,
-                        fontSize = 11.5.sp
+                        fontSize = 11.sp
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(3.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = themeSettings.layoutStyle.title,
                             color = TextPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
                         )
                         Icon(
                             imageVector = Icons.Filled.ChevronRight,
                             contentDescription = "Change",
-                            tint = TextMuted,
+                            tint = AmberGold,
                             modifier = Modifier.size(16.dp)
                         )
                     }
                 }
 
-                // Font Family Selector
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0x5514181E))
+                        .border(0.8.dp, GlassBorderSubtle, RoundedCornerShape(14.dp))
                         .clickable {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             val next = when (themeSettings.fontFamily) {
                                 AppFontFamily.INTER -> AppFontFamily.SYSTEM_SANS
                                 AppFontFamily.SYSTEM_SANS -> AppFontFamily.ROBOTO_MONO
@@ -452,25 +522,26 @@ fun AudioEngineScreen(
                             }
                             onSelectFontFamily(next)
                         }
-                        .padding(vertical = 4.dp)
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     Text(
                         text = "Font Family",
                         color = TextMuted,
-                        fontSize = 11.5.sp
+                        fontSize = 11.sp
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(3.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = themeSettings.fontFamily.title,
                             color = TextPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
                         )
                         Icon(
                             imageVector = Icons.Filled.ChevronRight,
                             contentDescription = "Change",
-                            tint = TextMuted,
+                            tint = AmberGold,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -492,7 +563,7 @@ private fun EngineCard(
 ) {
     GlassCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(24.dp),
         backgroundColor = GlassCardBackground,
         borderColor = GlassBorderColor
     ) {
@@ -531,6 +602,39 @@ private fun EngineCard(
 }
 
 @Composable
+private fun SegmentedPill(
+    text: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(
+                if (isSelected) Color(0x40E5A95D) else Color.Transparent,
+                CircleShape
+            )
+            .then(
+                if (isSelected) {
+                    Modifier.border(0.8.dp, AmberGold.copy(alpha = 0.6f), CircleShape)
+                } else Modifier
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = if (isSelected) AmberGold else TextSecondary,
+            fontSize = 11.5.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
 private fun ChipPill(
     text: String,
     isSelected: Boolean,
@@ -545,9 +649,13 @@ private fun ChipPill(
                 CircleShape
             )
             .border(
-                1.dp,
-                if (isSelected) AmberGold else GlassBorderSubtle,
-                CircleShape
+                width = 0.9.dp,
+                brush = if (isSelected) {
+                    Brush.verticalGradient(listOf(AmberGold, AmberDark))
+                } else {
+                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), GlassBorderSubtle))
+                },
+                shape = CircleShape
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 9.dp),

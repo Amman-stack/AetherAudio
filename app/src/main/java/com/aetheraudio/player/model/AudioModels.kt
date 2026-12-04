@@ -70,6 +70,7 @@ data class PlaybackState(
     val durationMs: Long = 0L,
     val isShuffle: Boolean = false,
     val repeatMode: Int = 0, // 0: off, 1: all, 2: one
+    val playbackSpeed: Float = 1.0f, // 0.5x .. 2.0x
     val queue: List<Track> = emptyList(),
     val queueIndex: Int = 0,
     val isBitPerfectActive: Boolean = false,

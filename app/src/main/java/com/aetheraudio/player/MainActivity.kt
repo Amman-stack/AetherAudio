@@ -5,21 +5,25 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,8 +38,9 @@ import com.aetheraudio.player.ui.screens.NowPlayingScreen
 import com.aetheraudio.player.ui.screens.QueueBottomSheet
 import com.aetheraudio.player.ui.screens.SearchScreen
 import com.aetheraudio.player.ui.screens.SleepTimerDialog
+import com.aetheraudio.player.ui.screens.SpeedControlSheet
 import com.aetheraudio.player.ui.theme.AetherAudioTheme
-import com.aetheraudio.player.ui.theme.VoidBlack
+import com.aetheraudio.player.ui.theme.getVisualModeBackground
 import com.aetheraudio.player.ui.viewmodel.PlayerViewModel
 
 enum class CurrentScreen {
@@ -68,10 +73,49 @@ class MainActivity : ComponentActivity() {
             val filterChip by viewModel.selectedFilterChip.collectAsState()
             val lyrics by viewModel.currentLyrics.collectAsState()
 
-            var currentScreen by remember { mutableStateOf(CurrentScreen.LIBRARY) }
+            val screenStack = remember { mutableStateListOf(CurrentScreen.LIBRARY) }
+            val currentScreen = screenStack.lastOrNull() ?: CurrentScreen.LIBRARY
+
+            fun navigateTo(screen: CurrentScreen) {
+                if (screen == CurrentScreen.LIBRARY) {
+                    screenStack.clear()
+                    screenStack.add(CurrentScreen.LIBRARY)
+                } else if (screenStack.lastOrNull() != screen) {
+                    screenStack.add(screen)
+                }
+            }
+
+            fun popBack() {
+                if (screenStack.size > 1) {
+                    screenStack.removeAt(screenStack.lastIndex)
+                }
+            }
+
             var showLyricsDialog by remember { mutableStateOf(false) }
             var showSleepTimerDialog by remember { mutableStateOf(false) }
             var showQueueSheet by remember { mutableStateOf(false) }
+            var showSpeedSheet by remember { mutableStateOf(false) }
+
+            // Intercept system Back button / gesture so the app navigates back properly instead of closing!
+            val hasBackAction = showLyricsDialog ||
+                showSleepTimerDialog ||
+                showQueueSheet ||
+                showSpeedSheet ||
+                (currentScreen == CurrentScreen.LIBRARY && searchQuery.isNotEmpty()) ||
+                screenStack.size > 1
+
+            BackHandler(enabled = hasBackAction) {
+                when {
+                    showLyricsDialog -> showLyricsDialog = false
+                    showSleepTimerDialog -> showSleepTimerDialog = false
+                    showQueueSheet -> showQueueSheet = false
+                    showSpeedSheet -> showSpeedSheet = false
+                    currentScreen == CurrentScreen.LIBRARY && searchQuery.isNotEmpty() -> {
+                        viewModel.setSearchQuery("")
+                    }
+                    screenStack.size > 1 -> popBack()
+                }
+            }
 
             // Runtime Permissions Request
             val permissionLauncher = rememberLauncherForActivityResult(
@@ -110,9 +154,21 @@ class MainActivity : ComponentActivity() {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(VoidBlack)
+                        .background(getVisualModeBackground(themeSettings.visualMode))
                 ) {
-                    Crossfade(targetState = currentScreen, label = "screenTransition") { screen ->
+                    AnimatedContent(
+                        targetState = currentScreen,
+                        transitionSpec = {
+                            if (targetState == CurrentScreen.LIBRARY) {
+                                (slideInHorizontally(tween(260)) { -it / 4 } + fadeIn(tween(220))) togetherWith
+                                    (slideOutHorizontally(tween(260)) { it / 3 } + fadeOut(tween(180)))
+                            } else {
+                                (slideInHorizontally(tween(260)) { it / 3 } + fadeIn(tween(220))) togetherWith
+                                    (slideOutHorizontally(tween(260)) { -it / 4 } + fadeOut(tween(180)))
+                            }
+                        },
+                        label = "iosNavigationTransition"
+                    ) { screen ->
                         when (screen) {
                             CurrentScreen.LIBRARY -> {
                                 LibraryScreen(
@@ -122,6 +178,7 @@ class MainActivity : ComponentActivity() {
                                     allAlbums = allAlbums,
                                     allTracks = allTracks,
                                     playbackState = playbackState,
+                                    themeSettings = themeSettings,
                                     searchQuery = searchQuery,
                                     selectedFilterChip = filterChip,
                                     onSearchChange = viewModel::setSearchQuery,
@@ -130,27 +187,31 @@ class MainActivity : ComponentActivity() {
                                         val albumTracks = allTracks.filter { it.albumId == album.id }
                                         if (albumTracks.isNotEmpty()) {
                                             viewModel.playTrack(albumTracks.first(), albumTracks)
-                                            currentScreen = CurrentScreen.NOW_PLAYING
+                                            navigateTo(CurrentScreen.NOW_PLAYING)
                                         }
                                     },
                                     onFolderClick = { folder ->
                                         val folderTracks = allTracks.filter { it.folderPath == folder.folderPath }
                                         if (folderTracks.isNotEmpty()) {
                                             viewModel.playTrack(folderTracks.first(), folderTracks)
-                                            currentScreen = CurrentScreen.NOW_PLAYING
+                                            navigateTo(CurrentScreen.NOW_PLAYING)
                                         }
                                     },
+                                    onTrackClick = { track ->
+                                        viewModel.playTrack(track, allTracks)
+                                        navigateTo(CurrentScreen.NOW_PLAYING)
+                                    },
                                     onMiniPlayerClick = {
-                                        currentScreen = CurrentScreen.NOW_PLAYING
+                                        navigateTo(CurrentScreen.NOW_PLAYING)
                                     },
                                     onTogglePlayPause = viewModel::togglePlayPause,
                                     onSkipNext = viewModel::skipNext,
                                     onNavigateTab = { tab ->
                                         when (tab) {
-                                            "Library" -> currentScreen = CurrentScreen.LIBRARY
-                                            "Folders" -> currentScreen = CurrentScreen.FOLDERS
-                                            "Search" -> currentScreen = CurrentScreen.SEARCH
-                                            "Audio Engine", "Settings" -> currentScreen = CurrentScreen.AUDIO_ENGINE
+                                            "Library" -> navigateTo(CurrentScreen.LIBRARY)
+                                            "Folders" -> navigateTo(CurrentScreen.FOLDERS)
+                                            "Search" -> navigateTo(CurrentScreen.SEARCH)
+                                            "Audio Engine", "Settings" -> navigateTo(CurrentScreen.AUDIO_ENGINE)
                                         }
                                     }
                                 )
@@ -159,15 +220,19 @@ class MainActivity : ComponentActivity() {
                             CurrentScreen.NOW_PLAYING -> {
                                 NowPlayingScreen(
                                     playbackState = playbackState,
-                                    onBack = { currentScreen = CurrentScreen.LIBRARY },
-                                    onNavigateToAudioEngine = { currentScreen = CurrentScreen.AUDIO_ENGINE },
+                                    themeSettings = themeSettings,
+                                    onBack = { popBack() },
+                                    onNavigateToAudioEngine = { navigateTo(CurrentScreen.AUDIO_ENGINE) },
                                     onTogglePlayPause = viewModel::togglePlayPause,
                                     onSeekTo = viewModel::seekTo,
                                     onSkipBack10 = viewModel::skipBack10,
                                     onSkipForward10 = viewModel::skipForward10,
+                                    onSkipPrevious = viewModel::skipPrevious,
+                                    onSkipNext = viewModel::skipNext,
                                     onToggleShuffle = viewModel::toggleShuffle,
                                     onCycleRepeat = viewModel::cycleRepeatMode,
-                                    onOpenEq = { currentScreen = CurrentScreen.AUDIO_ENGINE },
+                                    onOpenEq = { navigateTo(CurrentScreen.AUDIO_ENGINE) },
+                                    onOpenSpeed = { showSpeedSheet = true },
                                     onOpenLyrics = { showLyricsDialog = true },
                                     onOpenSleepTimer = { showSleepTimerDialog = true },
                                     onOpenQueue = { showQueueSheet = true }
@@ -179,11 +244,12 @@ class MainActivity : ComponentActivity() {
                                     themeSettings = themeSettings,
                                     eqSettings = eqSettings,
                                     isBitPerfectActive = playbackState.isBitPerfectActive,
-                                    onBack = { currentScreen = CurrentScreen.LIBRARY },
+                                    onBack = { popBack() },
                                     onResetDefaults = viewModel::resetAudioEngineDefaults,
                                     onToggleBitPerfect = viewModel::setBitPerfectOutput,
                                     onSelectResampling = viewModel::setResamplingRate,
-                                    onBandChange = viewModel::setEqBandLevel,
+                                    onBandPreview = viewModel::previewEqBand,
+                                    onBandsCommit = viewModel::commitEqBands,
                                     onSelectPreset = viewModel::setEqPreset,
                                     onToggleEqBypass = viewModel::toggleEqBypass,
                                     onToggleReplayGain = viewModel::setReplayGain,
@@ -201,11 +267,11 @@ class MainActivity : ComponentActivity() {
                                         val folderTracks = allTracks.filter { it.folderPath == folder.folderPath }
                                         if (folderTracks.isNotEmpty()) {
                                             viewModel.playTrack(folderTracks.first(), folderTracks)
-                                            currentScreen = CurrentScreen.NOW_PLAYING
+                                            navigateTo(CurrentScreen.NOW_PLAYING)
                                         }
                                     },
                                     onExcludeFolder = viewModel::excludeFolder,
-                                    onBack = { currentScreen = CurrentScreen.LIBRARY }
+                                    onBack = { popBack() }
                                 )
                             }
 
@@ -216,15 +282,15 @@ class MainActivity : ComponentActivity() {
                                     onQueryChange = viewModel::setSearchQuery,
                                     onTrackClick = { track ->
                                         viewModel.playTrack(track, allTracks)
-                                        currentScreen = CurrentScreen.NOW_PLAYING
+                                        navigateTo(CurrentScreen.NOW_PLAYING)
                                     },
-                                    onBack = { currentScreen = CurrentScreen.LIBRARY }
+                                    onBack = { popBack() }
                                 )
                             }
                         }
                     }
 
-                    // Modals
+                    // Modals & Sheets
                     if (showLyricsDialog) {
                         LyricsDialog(
                             lyrics = lyrics,
@@ -250,6 +316,14 @@ class MainActivity : ComponentActivity() {
                                 viewModel.playTrack(track, playbackState.queue.ifEmpty { allTracks })
                             },
                             onDismiss = { showQueueSheet = false }
+                        )
+                    }
+
+                    if (showSpeedSheet) {
+                        SpeedControlSheet(
+                            currentSpeed = playbackState.playbackSpeed,
+                            onSpeedChange = viewModel::setPlaybackSpeed,
+                            onDismiss = { showSpeedSheet = false }
                         )
                     }
                 }

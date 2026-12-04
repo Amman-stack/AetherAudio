@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 import android.os.Build
 import com.aetheraudio.player.model.EqSettings
@@ -15,6 +16,7 @@ class AudioEngineController(private val context: Context) {
 
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private var equalizer: Equalizer? = null
+    private var dynamicsProcessing: DynamicsProcessing? = null
     private var currentAudioSessionId: Int = 0
 
     private val _isBitPerfectActive = MutableStateFlow(false)
@@ -49,6 +51,33 @@ class AudioEngineController(private val context: Context) {
         currentAudioSessionId = audioSessionId
 
         releaseEqualizer()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                val config = DynamicsProcessing.Config.Builder(
+                    DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                    2,
+                    true, 10,
+                    false, 0,
+                    false, 0,
+                    false
+                ).build()
+
+                val dp = DynamicsProcessing(0, audioSessionId, config)
+                for (i in targetFrequencies.indices) {
+                    val band = DynamicsProcessing.EqBand(true, targetFrequencies[i].toFloat(), 0f)
+                    dp.setPreEqBandAllChannelsTo(i, band)
+                }
+                dynamicsProcessing = dp
+                applyEqSettings(currentEqSettings)
+                evaluateBitPerfectPipeline()
+                return
+            } catch (e: Exception) {
+                // Fall back to legacy 5-band Equalizer if HAL rejects DynamicsProcessing
+                releaseEqualizer()
+                e.printStackTrace()
+            }
+        }
+
         try {
             val eq = Equalizer(0, audioSessionId)
             equalizer = eq
@@ -102,19 +131,38 @@ class AudioEngineController(private val context: Context) {
                     _isBitPerfectActive.value = false
                 }
             } catch (e: Exception) {
-                // Graceful fallback on devices with vendor audio HAL quirks
                 _isBitPerfectActive.value = usbConnected
             }
         } else {
-            // Emulated/fallback bit-perfect bypass indicator for connected external DAC
             _isBitPerfectActive.value = usbConnected
         }
     }
 
     fun applyEqSettings(settings: EqSettings) {
         currentEqSettings = settings
-        val eq = equalizer ?: return
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val dp = dynamicsProcessing
+            if (dp != null) {
+                try {
+                    dp.enabled = !settings.isBypassed
+                    if (!settings.isBypassed) {
+                        for (i in targetFrequencies.indices) {
+                            val gainDb = settings.bandLevels.getOrElse(i) { 0f }.coerceIn(-12f, 12f)
+                            dp.setPreEqBandAllChannelsTo(
+                                i,
+                                DynamicsProcessing.EqBand(true, targetFrequencies[i].toFloat(), gainDb)
+                            )
+                        }
+                    }
+                    return
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
+        }
+
+        val eq = equalizer ?: return
         try {
             if (settings.isBypassed) {
                 eq.enabled = false
@@ -125,12 +173,11 @@ class AudioEngineController(private val context: Context) {
             val numBands = eq.numberOfBands.toInt()
             if (numBands <= 0) return
 
-            val minLevel = eq.bandLevelRange[0] // e.g. -1500 mB (-15 dB)
-            val maxLevel = eq.bandLevelRange[1] // e.g. +1500 mB (+15 dB)
+            val minLevel = eq.bandLevelRange[0]
+            val maxLevel = eq.bandLevelRange[1]
 
-            // Map each hardware band to our 10-band target frequency
             for (bandIndex in 0 until numBands) {
-                val centerFreqHz = eq.getCenterFreq(bandIndex.toShort()) / 1000 // Convert mHz to Hz
+                val centerFreqHz = eq.getCenterFreq(bandIndex.toShort()) / 1000
                 val nearestIndex = findNearestTargetIndex(centerFreqHz)
                 val levelDb = settings.bandLevels.getOrElse(nearestIndex) { 0f }
                 val millibels = (levelDb * 100).toInt().coerceIn(minLevel.toInt(), maxLevel.toInt())
@@ -155,6 +202,13 @@ class AudioEngineController(private val context: Context) {
     }
 
     fun releaseEqualizer() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                dynamicsProcessing?.enabled = false
+                dynamicsProcessing?.release()
+            } catch (_: Exception) {}
+            dynamicsProcessing = null
+        }
         try {
             equalizer?.enabled = false
             equalizer?.release()

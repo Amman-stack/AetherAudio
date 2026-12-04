@@ -188,6 +188,7 @@ class PlaybackService : MediaSessionService() {
             durationMs = if (exoPlayer.duration > 0) exoPlayer.duration else (currentTrack?.durationMs ?: 0L),
             isShuffle = exoPlayer.shuffleModeEnabled,
             repeatMode = exoPlayer.repeatMode,
+            playbackSpeed = exoPlayer.playbackParameters.speed,
             queue = currentQueue.toList(),
             queueIndex = currentTrackIndex
         )
@@ -289,6 +290,12 @@ class PlaybackService : MediaSessionService() {
         }
         exoPlayer.repeatMode = newMode
         _playbackState.value = _playbackState.value.copy(repeatMode = newMode)
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.5f, 2.0f)
+        exoPlayer.setPlaybackSpeed(clamped)
+        _playbackState.value = _playbackState.value.copy(playbackSpeed = clamped)
     }
 
     fun setSleepTimer(minutes: Int) {

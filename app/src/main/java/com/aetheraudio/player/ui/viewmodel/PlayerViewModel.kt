@@ -2,9 +2,11 @@ package com.aetheraudio.player.ui.viewmodel
 
 import android.app.Application
 import android.content.ComponentName
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.net.Uri
 import android.os.IBinder
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -59,13 +61,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     val themeSettings: StateFlow<ThemeSettings> = prefsRepo.themeSettingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeSettings())
 
-    val eqSettings: StateFlow<EqSettings> = prefsRepo.eqSettingsFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), EqSettings())
+    private val _eqSettings = MutableStateFlow(EqSettings())
+    val eqSettings: StateFlow<EqSettings> = _eqSettings.asStateFlow()
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _selectedFilterChip = MutableStateFlow("Folders")
+    private val _selectedFilterChip = MutableStateFlow("All")
     val selectedFilterChip: StateFlow<String> = _selectedFilterChip.asStateFlow()
 
     private val _currentLyrics = MutableStateFlow<List<LyricsLine>>(emptyList())
@@ -73,6 +75,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _isScanning = MutableStateFlow(false)
     val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
+
+    private fun albumArtUriFor(albumId: Long): String? {
+        if (albumId <= 0L) return null
+        return ContentUris.withAppendedId(
+            Uri.parse("content://media/external/audio/albumart"),
+            albumId
+        ).toString()
+    }
 
     // Derived Albums
     val allAlbums: StateFlow<List<Album>> = allTracks.combine(MutableStateFlow(Unit)) { tracks, _ ->
@@ -84,7 +94,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 artist = first.artist,
                 trackCount = albumTracks.size,
                 formatBadge = first.formatBadge,
-                artworkUri = null
+                artworkUri = albumArtUriFor(albumId)
             )
         }.sortedBy { it.title }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -93,24 +103,26 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     val recentFolders: StateFlow<List<FolderItem>> = allTracks.combine(MutableStateFlow(Unit)) { tracks, _ ->
         tracks.groupBy { it.folderPath }.map { (folderPath, folderTracks) ->
             val folderName = if (folderPath.isNotBlank()) File(folderPath).name else "Music"
+            val firstAlbumId = folderTracks.firstOrNull()?.albumId ?: 0L
             FolderItem(
                 folderPath = folderPath,
                 folderName = folderName,
                 trackCount = folderTracks.size,
-                artworkUri = null
+                artworkUri = albumArtUriFor(firstAlbumId)
             )
         }.filter { it.folderPath.isNotBlank() }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // Search Results
+    // Search Results (returns all tracks sorted when query is blank so Search tab is immediately useful)
     val searchResults: StateFlow<List<Track>> = allTracks.combine(_searchQuery) { tracks, query ->
         if (query.isBlank()) {
-            emptyList()
+            tracks
         } else {
             tracks.filter {
                 it.title.contains(query, ignoreCase = true) ||
                 it.artist.contains(query, ignoreCase = true) ||
                 it.album.contains(query, ignoreCase = true) ||
+                it.formatBadge.contains(query, ignoreCase = true) ||
                 it.path.contains(query, ignoreCase = true)
             }
         }
@@ -121,6 +133,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             if (service is PlaybackService.LocalBinder) {
                 playbackService = service.getService()
                 _isServiceBound.value = true
+
+                playbackService?.audioEngineController?.applyEqSettings(_eqSettings.value)
 
                 viewModelScope.launch {
                     playbackService?.playbackState?.collect { state ->
@@ -145,6 +159,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     init {
+        viewModelScope.launch {
+            prefsRepo.eqSettingsFlow.collect { stored ->
+                _eqSettings.value = stored
+                playbackService?.audioEngineController?.applyEqSettings(stored)
+            }
+        }
         bindPlaybackService()
         scanAudioFiles()
     }
@@ -161,7 +181,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             audioScanner.scanLocalAudio()
             _isScanning.value = false
 
-            // Pre-load default track if queue is empty
             if (_playbackState.value.currentTrack == null) {
                 val list = trackDao.getAllTracks()
                 if (list.isNotEmpty()) {
@@ -214,6 +233,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         playbackService?.cycleRepeatMode()
     }
 
+    fun setPlaybackSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.5f, 2.0f)
+        _playbackState.value = _playbackState.value.copy(playbackSpeed = clamped)
+        playbackService?.setPlaybackSpeed(clamped)
+    }
+
     fun setSleepTimer(minutes: Int) {
         playbackService?.setSleepTimer(minutes)
     }
@@ -226,42 +251,58 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _selectedFilterChip.value = chip
     }
 
-    // EQ & DSP
+    // EQ & DSP — instant in-memory preview during drag, persist once on commit
     fun setEqPreset(presetName: String) {
         val levels = when (presetName) {
             "Audiophile Flat" -> List(10) { 0f }
             "Warm Acoustic" -> listOf(0.5f, 1.2f, 2.5f, 1.8f, 0.4f, -0.6f, 0.8f, 2.2f, 3.4f, 1.5f)
             "Studio Reference" -> listOf(1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 1.0f, 1.2f, 1.5f)
             "Bass Precision" -> listOf(6.0f, 5.0f, 3.5f, 1.5f, 0.0f, 0.0f, 0.0f, 0.5f, 1.0f, 1.2f)
-            else -> eqSettings.value.bandLevels
+            else -> _eqSettings.value.bandLevels
         }
-        val newSettings = eqSettings.value.copy(
+        val newSettings = _eqSettings.value.copy(
+            isBypassed = false,
             activePreset = presetName,
             bandLevels = levels
         )
-        updateEqSettingsInternal(newSettings)
+        _eqSettings.value = newSettings
+        playbackService?.audioEngineController?.applyEqSettings(newSettings)
+        viewModelScope.launch {
+            prefsRepo.updateEqSettings(newSettings)
+        }
     }
 
-    fun setEqBandLevel(bandIndex: Int, levelDb: Float) {
+    fun previewEqBand(bandIndex: Int, levelDb: Float) {
         if (bandIndex !in 0..9) return
-        val current = eqSettings.value.bandLevels.toMutableList()
+        val current = _eqSettings.value.bandLevels.toMutableList()
         current[bandIndex] = levelDb.coerceIn(-12f, 12f)
-        val newSettings = eqSettings.value.copy(
+        val newSettings = _eqSettings.value.copy(
             activePreset = "Custom",
             bandLevels = current
         )
-        updateEqSettingsInternal(newSettings)
+        _eqSettings.value = newSettings
+        playbackService?.audioEngineController?.applyEqSettings(newSettings)
+    }
+
+    fun commitEqBands(levels: List<Float>) {
+        if (levels.size != 10) return
+        val newSettings = _eqSettings.value.copy(
+            activePreset = "Custom",
+            bandLevels = levels.map { it.coerceIn(-12f, 12f) }
+        )
+        _eqSettings.value = newSettings
+        playbackService?.audioEngineController?.applyEqSettings(newSettings)
+        viewModelScope.launch {
+            prefsRepo.updateEqSettings(newSettings)
+        }
     }
 
     fun toggleEqBypass(bypassed: Boolean) {
-        val newSettings = eqSettings.value.copy(isBypassed = bypassed)
-        updateEqSettingsInternal(newSettings)
-    }
-
-    private fun updateEqSettingsInternal(settings: EqSettings) {
+        val newSettings = _eqSettings.value.copy(isBypassed = bypassed)
+        _eqSettings.value = newSettings
+        playbackService?.audioEngineController?.applyEqSettings(newSettings)
         viewModelScope.launch {
-            prefsRepo.updateEqSettings(settings)
-            playbackService?.audioEngineController?.applyEqSettings(settings)
+            prefsRepo.updateEqSettings(newSettings)
         }
     }
 
@@ -301,6 +342,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             prefsRepo.resetAudioEngineDefaults()
             val flat = EqSettings(isBypassed = false, activePreset = "Audiophile Flat", bandLevels = List(10) { 0f })
+            _eqSettings.value = flat
             playbackService?.audioEngineController?.applyEqSettings(flat)
             playbackService?.audioEngineController?.setBitPerfectPreference(true)
         }
@@ -327,7 +369,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
 
-        // Demo audiophile synced lyrics for fallback
         _currentLyrics.value = listOf(
             LyricsLine(0L, "Deep silence in the void"),
             LyricsLine(15000L, "Waves of amber light rising"),
