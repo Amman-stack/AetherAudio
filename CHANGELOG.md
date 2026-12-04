@@ -2,6 +2,18 @@
 
 All notable changes to **Aether Audio** will be documented in this file.
 
+## [1.1.0] - 2026-12-04
+
+### Added
+- **Playback Speed Control (`0.50×` – `2.00×`):** Added `SpeedControlSheet` modal with quick preset pills (`0.5×`–`2.0×`), fine `0.05×` slider, live Now Playing & Mini-Player speed badge, and `ExoPlayer.setPlaybackSpeed` integration.
+- **Working Inline Home Search & Filter Modes:** Made the Library search bar live-editable with instant **Matching Tracks** results, clear button, functional filter chips (`All`, `Folders`, `Albums`, `Artists`, `Hi-Res`), sort toggle (`A–Z`, `Tracks`, `Hi-Res`), and auto-focused `SearchScreen`.
+- **Stack-Based Back Navigation:** Added `BackHandler` and navigation stack in `MainActivity` so system Back dismisses sheets/dialogs, clears search, and pops screens instead of closing the app.
+- **Real Album Art & Dynamic Palette Glow:** Added `AlbumArtwork` using Coil + `androidx.palette` for dynamic glow extraction, `Classic Vinyl` rotation mode, and `Waveform Minimalist` layout support.
+
+### Improved
+- **Smooth 10-Band EQ:** Upgraded `AudioEngineController` to `DynamicsProcessing` (API 28+ 10-band pre-EQ with `Equalizer` fallback) and rebuilt `EqCurveVisualizer` with decoupled local gesture state, magnetic `0.0 dB` snap, floating dB readout badge, and haptic feedback.
+- **iOS Liquid Glass UI Polish:** Added top-lit specular glass borders, spring press animations, floating capsule bottom navigation bar, live app-wide `Typography` switching, and edge-to-edge `navigationBarsPadding()`.
+
 ## [1.0.0] - 2026-12-01
 
 ### Added
